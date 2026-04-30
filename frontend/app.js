@@ -1,13 +1,112 @@
 const API_URL = `${window.location.origin}/students`;
+const AUTH_URL = `${window.location.origin}/auth`;
 
 document.addEventListener('DOMContentLoaded', () => {
-    loadStudents();
+    setupAuth();
     setupForm();
+    restoreSession();
 });
 
+function setupAuth() {
+    const authForm = document.getElementById('auth-form');
+    const registerBtn = document.getElementById('register-btn');
+    const logoutBtn = document.getElementById('logout-btn');
+
+    authForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        authenticate('login');
+    });
+
+    registerBtn.addEventListener('click', () => {
+        authenticate('register');
+    });
+
+    logoutBtn.addEventListener('click', logout);
+}
+
+function restoreSession() {
+    const token = localStorage.getItem('authToken');
+    const username = localStorage.getItem('username');
+
+    if (!token || !username) {
+        showAuth();
+        return;
+    }
+
+    showApp(username);
+    loadStudents();
+}
+
+function authenticate(action) {
+    const username = document.getElementById('username').value.trim();
+    const password = document.getElementById('password').value;
+
+    fetch(`${AUTH_URL}/${action}`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ username, password })
+    })
+    .then(response => {
+        if (!response.ok) {
+            return response.json().then(err => {
+                throw new Error(err.detail || 'No se pudo iniciar sesion');
+            });
+        }
+        return response.json();
+    })
+    .then(data => {
+        localStorage.setItem('authToken', data.token);
+        localStorage.setItem('username', data.user.username);
+        document.getElementById('auth-form').reset();
+        showApp(data.user.username);
+        showMessage(action === 'register' ? 'Usuario creado' : 'Sesion iniciada', 'success');
+        loadStudents();
+    })
+    .catch(error => {
+        showMessage('Error: ' + error.message, 'error');
+    });
+}
+
+function authHeaders() {
+    return {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${localStorage.getItem('authToken')}`
+    };
+}
+
+function showAuth() {
+    document.getElementById('auth-section').style.display = 'block';
+    document.getElementById('app-section').style.display = 'none';
+}
+
+function showApp(username) {
+    document.getElementById('auth-section').style.display = 'none';
+    document.getElementById('app-section').style.display = 'block';
+    document.getElementById('current-user').textContent = `Usuario: ${username}`;
+}
+
+function logout() {
+    localStorage.removeItem('authToken');
+    localStorage.removeItem('username');
+    resetForm();
+    showAuth();
+}
+
+function handleUnauthorized() {
+    logout();
+    throw new Error('Tu sesion expiro. Inicia sesion nuevamente');
+}
+
 function loadStudents() {
-    fetch(API_URL)
+    fetch(`${API_URL}/`, {
+        headers: authHeaders()
+    })
         .then(response => {
+            if (response.status === 401 || response.status === 403) {
+                return handleUnauthorized();
+            }
             if (!response.ok) {
                 throw new Error('Error al cargar estudiantes');
             }
@@ -67,22 +166,23 @@ function saveStudent() {
     const studentData = { name, age, grade };
 
     const method = id ? 'PUT' : 'POST';
-    const url = id ? `${API_URL}/${id}` : API_URL;
+    const url = id ? `${API_URL}/${id}` : `${API_URL}/`;
 
     fetch(url, {
         method: method,
-        headers: {
-            'Content-Type': 'application/json'
-        },
+        headers: authHeaders(),
         body: JSON.stringify(studentData)
     })
     .then(response => {
+        if (response.status === 401 || response.status === 403) {
+            return handleUnauthorized();
+        }
         if (!response.ok) {
-            return response.json().then(err => { throw new Error(err.detail || 'Error en la operación'); });
+            return response.json().then(err => { throw new Error(err.detail || 'Error en la operacion'); });
         }
         return response.json();
     })
-    .then(data => {
+    .then(() => {
         showMessage(id ? 'Estudiante actualizado' : 'Estudiante creado', 'success');
         resetForm();
         loadStudents();
@@ -103,20 +203,24 @@ function editStudent(id, name, age, grade) {
 }
 
 function deleteStudent(id) {
-    if (!confirm('¿Estás seguro de eliminar este estudiante?')) {
+    if (!confirm('Estas seguro de eliminar este estudiante?')) {
         return;
     }
 
     fetch(`${API_URL}/${id}`, {
-        method: 'DELETE'
+        method: 'DELETE',
+        headers: authHeaders()
     })
     .then(response => {
+        if (response.status === 401 || response.status === 403) {
+            return handleUnauthorized();
+        }
         if (!response.ok) {
             return response.json().then(err => { throw new Error(err.detail || 'Error al eliminar'); });
         }
         return response.json();
     })
-    .then(data => {
+    .then(() => {
         showMessage('Estudiante eliminado', 'success');
         loadStudents();
     })
@@ -142,6 +246,6 @@ function showMessage(text, type) {
     container.insertBefore(messageDiv, container.firstChild);
     
     setTimeout(() => {
-        messageDiv.style.display = 'none';
+        messageDiv.remove();
     }, 3000);
 }

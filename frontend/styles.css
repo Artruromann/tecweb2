@@ -21,6 +21,38 @@ h1 {
     margin-bottom: 20px;
 }
 
+.auth-panel {
+    min-height: calc(100vh - 40px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.auth-card {
+    width: 100%;
+    max-width: 420px;
+}
+
+.topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 20px;
+}
+
+.topbar h1 {
+    margin-bottom: 0;
+    text-align: left;
+}
+
+.session-info {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: #555;
+}
+
 h2 {
     color: #555;
     margin-bottom: 15px;
@@ -70,13 +102,24 @@ button {
     font-size: 14px;
 }
 
-#submit-btn {
+#submit-btn,
+#login-btn {
     background-color: #28a745;
     color: white;
 }
 
-#submit-btn:hover {
+#submit-btn:hover,
+#login-btn:hover {
     background-color: #218838;
+}
+
+.btn-secondary {
+    background-color: #007bff;
+    color: white;
+}
+
+.btn-secondary:hover {
+    background-color: #0069d9;
 }
 
 .btn-cancel {
@@ -144,4 +187,17 @@ tbody tr:hover {
     background-color: #f8d7da;
     color: #721c24;
     display: block;
+}
+
+@media (max-width: 640px) {
+    .topbar,
+    .session-info,
+    .form-actions {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .topbar h1 {
+        text-align: center;
+    }
 }

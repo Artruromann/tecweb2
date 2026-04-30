@@ -25,3 +25,12 @@ class Student(Base):
     
     # grade: número decimal (nota), no puede ser nulo
     grade = Column(Float, nullable=False)
+
+
+class User(Base):
+    __tablename__ = "users"
+
+    id = Column(Integer, primary_key=True, index=True)
+    username = Column(String, unique=True, index=True, nullable=False)
+    email = Column(String, nullable=False)
+    password_hash = Column(String, nullable=False)
