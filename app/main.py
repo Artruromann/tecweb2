@@ -36,6 +36,9 @@ def update_users_table():
         if "password_hash" not in columns:
             connection.execute(text("ALTER TABLE users ADD COLUMN password_hash VARCHAR"))
         connection.execute(
+            text("UPDATE users SET email = username WHERE email IS NULL AND username IS NOT NULL")
+        )
+        connection.execute(
             text("CREATE UNIQUE INDEX IF NOT EXISTS ix_users_username ON users (username)")
         )
 

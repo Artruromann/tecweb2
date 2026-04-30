@@ -103,13 +103,15 @@ button {
 }
 
 #submit-btn,
-#login-btn {
+#login-btn,
+#verify-btn {
     background-color: #28a745;
     color: white;
 }
 
 #submit-btn:hover,
-#login-btn:hover {
+#login-btn:hover,
+#verify-btn:hover {
     background-color: #218838;
 }
 

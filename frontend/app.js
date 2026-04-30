@@ -1,5 +1,6 @@
 const API_URL = `${window.location.origin}/students`;
 const AUTH_URL = `${window.location.origin}/auth`;
+let pendingUsername = '';
 
 document.addEventListener('DOMContentLoaded', () => {
     setupAuth();
@@ -11,6 +12,8 @@ function setupAuth() {
     const authForm = document.getElementById('auth-form');
     const registerBtn = document.getElementById('register-btn');
     const logoutBtn = document.getElementById('logout-btn');
+    const codeForm = document.getElementById('code-form');
+    const backLoginBtn = document.getElementById('back-login-btn');
 
     authForm.addEventListener('submit', (e) => {
         e.preventDefault();
@@ -22,6 +25,13 @@ function setupAuth() {
     });
 
     logoutBtn.addEventListener('click', logout);
+
+    codeForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        verifyCode();
+    });
+
+    backLoginBtn.addEventListener('click', showLoginForm);
 }
 
 function restoreSession() {
@@ -40,13 +50,17 @@ function restoreSession() {
 function authenticate(action) {
     const username = document.getElementById('username').value.trim();
     const password = document.getElementById('password').value;
+    const email = document.getElementById('email').value.trim();
+    const payload = action === 'register'
+        ? { username, password, email }
+        : { username, password };
 
     fetch(`${AUTH_URL}/${action}`, {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json'
         },
-        body: JSON.stringify({ username, password })
+        body: JSON.stringify(payload)
     })
     .then(response => {
         if (!response.ok) {
@@ -57,16 +71,57 @@ function authenticate(action) {
         return response.json();
     })
     .then(data => {
-        localStorage.setItem('authToken', data.token);
-        localStorage.setItem('username', data.user.username);
-        document.getElementById('auth-form').reset();
-        showApp(data.user.username);
-        showMessage(action === 'register' ? 'Usuario creado' : 'Sesion iniciada', 'success');
-        loadStudents();
+        if (action === 'register') {
+            finishLogin(data);
+            showMessage('Usuario creado', 'success');
+            return;
+        }
+
+        pendingUsername = username;
+        showCodeForm();
+        showMessage(data.dev_code ? `${data.message} Codigo: ${data.dev_code}` : data.message, 'success');
     })
     .catch(error => {
         showMessage('Error: ' + error.message, 'error');
     });
+}
+
+function verifyCode() {
+    const code = document.getElementById('login-code').value.trim();
+
+    fetch(`${AUTH_URL}/verify-code`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ username: pendingUsername, code })
+    })
+    .then(response => {
+        if (!response.ok) {
+            return response.json().then(err => {
+                throw new Error(err.detail || 'Codigo invalido');
+            });
+        }
+        return response.json();
+    })
+    .then(data => {
+        finishLogin(data);
+        showMessage('Sesion iniciada', 'success');
+    })
+    .catch(error => {
+        showMessage('Error: ' + error.message, 'error');
+    });
+}
+
+function finishLogin(data) {
+    localStorage.setItem('authToken', data.token);
+    localStorage.setItem('username', data.user.username);
+    document.getElementById('auth-form').reset();
+    document.getElementById('code-form').reset();
+    pendingUsername = '';
+    showLoginForm();
+    showApp(data.user.username);
+    loadStudents();
 }
 
 function authHeaders() {
@@ -81,6 +136,16 @@ function showAuth() {
     document.getElementById('app-section').style.display = 'none';
 }
 
+function showCodeForm() {
+    document.getElementById('auth-form').style.display = 'none';
+    document.getElementById('code-form').style.display = 'block';
+}
+
+function showLoginForm() {
+    document.getElementById('auth-form').style.display = 'block';
+    document.getElementById('code-form').style.display = 'none';
+}
+
 function showApp(username) {
     document.getElementById('auth-section').style.display = 'none';
     document.getElementById('app-section').style.display = 'block';
@@ -90,7 +155,9 @@ function showApp(username) {
 function logout() {
     localStorage.removeItem('authToken');
     localStorage.removeItem('username');
+    pendingUsername = '';
     resetForm();
+    showLoginForm();
     showAuth();
 }
 
